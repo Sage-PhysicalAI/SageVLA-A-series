@@ -14,7 +14,7 @@ Download the preprocessed RoboTwin data and compute the `delta` statistics exact
 bash launch/sagevla_a2_finetune_robotwin.sh
 ```
 
-It fine-tunes every `aloha-agilex` repo under `data/robotwin` for 60k steps with the pretraining recipe (DeepSpeed ZeRO-2 + Muon, history clip, FDM/IDM mixing); set `PRETRAINED_PATH` to a local checkpoint if needed and `PROC_PER_NODE` / `NODE_COUNT` to your machines.
+It fine-tunes every `aloha-agilex` repo under `data/robotwin` for 100k steps (warmup 2k, `weighted` distributed loading, DeepSpeed ZeRO-2 + Muon, 32x15 history clip, FDM/IDM mixing, and `ROBOTWIN_TEXT_MODE=co_train` with `subtask_probability=0.5`, `memory_probability=0`, `scene_probability=0`). Set `PRETRAINED_PATH` to a local checkpoint if needed and `PROC_PER_NODE` / `NODE_COUNT` for your cluster (the reported RoboTwin 2.0 result uses 2 nodes x 8 GPUs x `BATCH_SIZE=8`, global batch 128). Override `ROBOTWIN_TEXT_MODE=subtask_only` or `no_text` if desired.
 
 ---
 
