@@ -46,9 +46,17 @@ For `internvla_a1_5`, the inference entry defaults to `--action-loss-only`, whic
 bash evaluation/RoboTwin/eval_sagevla_a2.sh /path/to/checkpoint outputs/robotwin/sagevla_a2 demo_clean 0
 ```
 
-Same positional arguments as above (`checkpoint`, `output_path`, `task_config`, `task_idx`); `ACTION_MODE` (default `delta`) and `INFER_HORIZON` (default `20`) are read from the environment. The entry [`inference_sagevla_a2.py`](inference_sagevla_a2.py) replays the head camera as the history clip exactly as in training; pass `--no-history` to evaluate without it. The checkpoint's `stats.json` must contain the `aloha` entry, i.e. a RoboTwin fine-tune.
+Same positional arguments as above (`checkpoint`, `output_path`, `task_config`, `task_idx`). [`inference_sagevla_a2.py`](inference_sagevla_a2.py) automatically inspects the checkpoint's `config.json`, `train_config.json`, and `stats.json` to resolve `action_mode`, `norm_mode`, `language_mode` (`Subtask` / `Scene` / `action_only`), `inference_order`, `num_inference_steps`, and history clip settings (`INFER_HORIZON` defaults to `25`; override via `ACTION_MODE`, `LANGUAGE_MODE`, `INFERENCE_ORDER`, `INFER_HORIZON`, `NUM_INFERENCE_STEPS`, or `--no-history`). Pass `--inspect-only` to print the auto-detected protocol without launching the simulator. The checkpoint's `stats.json` must contain the `aloha` entry, i.e. a RoboTwin fine-tune.
 
 ## Results
+
+### SageVLA-A2 (RoboTwin 2.0)
+
+Evaluated across all 50 RoboTwin 2.0 tasks (100 episodes per task, `seed=42`, `unseen` instructions, `delta` actions, `INFER_HORIZON=25`, `num_inference_steps=10`, `LANGUAGE_MODE=subtask`):
+
+| Model | `demo_clean` | `demo_randomized` | Average |
+|-------|--------------|-------------------|---------|
+| **SageVLA-A2** | **94.82%** (4741/5000) | **94.60%** (4730/5000) | **94.71%** (9471/10000) |
 
 Replay videos are written as `success_<id>.mp4` or `failure_<id>.mp4`.
 
