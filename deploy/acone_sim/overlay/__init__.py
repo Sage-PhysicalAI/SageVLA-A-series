@@ -117,6 +117,7 @@ class Embodiment:
         if self.renderer not in ("rt", "raster"):
             raise ValueError("renderer must be 'rt' or 'raster'")
         self.eval_drives = bool(options.get("eval_drives", True))
+        self.min_step_lim = int(options.get("min_step_lim", 1200) or 0)
         self.lighting = Options(**options["lighting"]) if options.get("lighting") is not None else None
 
     def after_reset(self, env):
@@ -124,6 +125,8 @@ class Embodiment:
         _setup_grippers(env.robot, env.scene, self.finger, eval_drives=self.eval_drives)
         if self.lighting is not None:
             _apply_lighting(env, self.lighting)
+        if self.min_step_lim > 0 and getattr(env, "step_lim", None) is not None:
+            env.step_lim = max(int(env.step_lim), self.min_step_lim)
 
     def execute(self, env, action):
         execute_action(env, action, self.control)

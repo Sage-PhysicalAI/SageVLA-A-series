@@ -780,7 +780,12 @@ def parse_args():
         action="store_true",
         help="keep the policy warm in GPU memory after each episode to replay or switch tasks/instructions",
     )
-    sim_group.add_argument("--sim-steps", type=int, default=None, help="optional step cap below the task step limit")
+    sim_group.add_argument(
+        "--sim-steps",
+        type=int,
+        default=None,
+        help="override episode step limit (default: zero-shot floor of max(task_step_lim, 1200))",
+    )
     sim_group.add_argument("--sim-renderer", choices=("raster", "rt"), default="raster")
     sim_group.add_argument(
         "--sim-gripper",

@@ -588,6 +588,44 @@ def _patch_seed_manager(mod: ModuleType) -> None:
     mod._acone_patched = True
 
 
+DEFAULT_ZERO_SHOT_MIN_STEP_LIM = 1200
+
+
+def _patch_task_registry(mod: ModuleType) -> None:
+    if getattr(mod, "_acone_step_lim_patched", False):
+        return
+    orig_load = mod.load_task_class
+
+    def patched_load_task_class(task_name: str):
+        name, cls = orig_load(task_name)
+        if not getattr(cls, "_acone_step_lim_wrapped", False):
+            orig_init = cls.__init__
+
+            def wrapped_init(self, config, app, *args, **kwargs):
+                orig_init(self, config, app, *args, **kwargs)
+                step_lim_raw = os.environ.get("ROBODOJO_STEP_LIM", "").strip()
+                if step_lim_raw:
+                    if step_lim_raw.lower() in ("native", "default", "0"):
+                        return
+                    self.step_lim = int(step_lim_raw)
+                    return
+                eval_cfg = getattr(config, "eval_cfg", None) or {}
+                cfg_name = str(eval_cfg.get("config_name") or "")
+                robot_name = str((eval_cfg.get("config") or {}).get("robot") or "")
+                if cfg_name in ("arx_acone", "acone") or robot_name in ("arx_acone", "acone"):
+                    min_raw = os.environ.get("ROBODOJO_MIN_STEP_LIM", str(DEFAULT_ZERO_SHOT_MIN_STEP_LIM)).strip()
+                    min_lim = 0 if min_raw.lower() in ("native", "default", "") else int(min_raw)
+                    if min_lim > 0 and getattr(self, "step_lim", None) is not None and self.step_lim < min_lim:
+                        self.step_lim = min_lim
+
+            cls.__init__ = wrapped_init
+            cls._acone_step_lim_wrapped = True
+        return name, cls
+
+    mod.load_task_class = patched_load_task_class
+    mod._acone_step_lim_patched = True
+
+
 _TARGET_HOOKS = {
     "XPolicyLab.utils.process_data": _patch_xpl_process_data,
     "utils.pipeline_utils": _patch_pipeline_utils,
@@ -595,6 +633,7 @@ _TARGET_HOOKS = {
     "env.robot_manager.robot_manager": _patch_robot_manager,
     "env.observation_manager.obs_manager": _patch_obs_manager,
     "env.seed_manager.seed_manager": _patch_seed_manager,
+    "task.RoboDojo.task_registry": _patch_task_registry,
 }
 
 

@@ -50,6 +50,7 @@ mkdir -p "${OUTPUT_PATH}"
 export TOKENIZERS_PARALLELISM="${TOKENIZERS_PARALLELISM:-false}"
 
 EXTRA_ARGS=()
+[[ -n "${SIM_STEPS:-}" ]] && EXTRA_ARGS+=(--sim-steps "${SIM_STEPS}")
 [[ -n "${ROBOT_TYPE:-}" ]] && EXTRA_ARGS+=(--robot-type "${ROBOT_TYPE}")
 [[ -n "${ROBOTWIN_ROOT:-}" ]] && EXTRA_ARGS+=(--robotwin "${ROBOTWIN_ROOT}")
 [[ -n "${ROBOTWIN_PYTHON:-}" ]] && EXTRA_ARGS+=(--sim-python "${ROBOTWIN_PYTHON}")

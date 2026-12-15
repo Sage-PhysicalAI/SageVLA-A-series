@@ -119,6 +119,10 @@ def serve(conn: Connection) -> None:
                                 raise
                             chosen_seed += 1
 
+                    if step_cap is not None and int(step_cap) > env.raw.step_lim:
+                        env.raw.step_lim = int(step_cap)
+                        obs["step_lim"] = env.raw.step_lim
+
                     status = _compute_status(env, step_cap)
                     info = {
                         "ok": True,

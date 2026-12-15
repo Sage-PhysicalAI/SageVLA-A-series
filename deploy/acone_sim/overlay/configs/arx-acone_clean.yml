@@ -39,6 +39,7 @@ eval_video_log: true
 acone:
   renderer: raster
   eval_drives: true
+  min_step_lim: 1200
   lighting:
     ambient_rgb: [0.38, 0.38, 0.38]
     directional_rgb: [0.38, 0.38, 0.38]
