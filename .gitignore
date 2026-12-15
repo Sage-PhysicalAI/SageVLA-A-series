@@ -175,6 +175,8 @@ outputs
 .cache/*
 *.stl
 *.urdf
+!deploy/acone_sim/assets/embodiments/arx-acone/**/*.urdf
+!deploy/acone_sim/assets/embodiments/arx-acone/**/*.stl
 *.xml
 *.part
 *.svg

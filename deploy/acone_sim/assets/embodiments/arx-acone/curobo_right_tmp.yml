@@ -1,0 +1,100 @@
+robot_cfg:
+  kinematics:
+    use_usd_kinematics: false
+    urdf_path: ${ASSETS_PATH}/assets/embodiments/arx-acone/acone.urdf
+    asset_root_path: null
+    base_link: right_base_link
+    ee_link: right_link6
+    collision_link_names: &id001
+    - right_base_link
+    - right_link1
+    - right_link2
+    - right_link3
+    - right_link4
+    - right_link5
+    - right_link6
+    - right_link7
+    - right_link8
+    collision_spheres: ${ASSETS_PATH}/assets/embodiments/arx-acone/collision_right.yml
+    collision_sphere_buffer: 0.004
+    extra_collision_spheres: {}
+    use_global_cumul: true
+    self_collision_ignore:
+      right_base_link:
+      - right_link1
+      right_link1:
+      - right_link2
+      right_link2:
+      - right_link3
+      right_link3:
+      - right_link4
+      right_link4:
+      - right_link5
+      right_link5:
+      - right_link6
+      - right_link7
+      - right_link8
+      right_link6:
+      - right_link7
+      - right_link8
+      right_link7:
+      - right_link8
+    self_collision_buffer:
+      right_base_link: 0.0
+      right_link1: 0.0
+      right_link2: 0.0
+      right_link3: 0.0
+      right_link4: 0.0
+      right_link5: 0.0
+      right_link6: 0.0
+      right_link7: 0.0
+      right_link8: 0.0
+    mesh_link_names: *id001
+    lock_joints:
+      right_gripper_joint: 0.044
+      right_joint8: 0.044
+    extra_links: null
+    cspace:
+      joint_names:
+      - right_joint1
+      - right_joint2
+      - right_joint3
+      - right_joint4
+      - right_joint5
+      - right_joint6
+      - right_gripper_joint
+      - right_joint8
+      retract_config:
+      - 0
+      - 1.85
+      - 1.45
+      - 0.4
+      - 0
+      - 0
+      - 0.044
+      - 0.044
+      null_space_weight:
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      cspace_distance_weight:
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      max_jerk: 100.0
+      max_acceleration: 3.0
+planner:
+  frame_bias:
+  - 0.01602
+  - 0.25
+  - 0.035

@@ -1,0 +1,20 @@
+# AC One recorded RGB stream is 640x480.
+D405:
+  fovy: 58
+  w: 640
+  h: 480
+
+# Effective RGB geometry fitted to the AC One standard-start recording.
+D405_ACOne_standard_start:
+  fovy: 74.6078966
+  w: 640
+  h: 480
+  # Recorded optical frame relative to the URDF optical link (m, wxyz).
+  optical_pose: [-0.013948016, -0.131348339, -0.143449136, 0.996188085, -0.087162324, 0.003315472, 0.001018368]
+
+# Standard-start fit shifted 1 cm toward the table and pitched down 1 degree.
+D405_ACOne_standard_start_forward_1cm:
+  fovy: 74.6078966
+  w: 640
+  h: 480
+  optical_pose: [-0.013948053, -0.140008624, -0.138449189, 0.995390049, -0.095851157, 0.003175597, 0.001058709]

@@ -1,0 +1,21 @@
+robots:
+  - {
+    robot_type: arm,
+    robot_name: acone,
+    coupled: True,
+    need_planner: False,
+    enabled_self_collisions: False,
+    default_root_pos: [0.0, -0.45, 0.895],
+    default_root_rot: [0.70710678, 0.0, 0.0, 0.70710678],
+    grasp_perfect_direction: "front_right"
+  }
+  - {
+    robot_type: arm,
+    robot_name: franka,
+    coupled: False,
+    type: "support",
+    need_planner: False,
+    default_root_pos: [0.0, 0.6, 0.765],
+    default_root_rot: [0.707, 0.0, 0.0, -0.707],
+    grasp_perfect_direction: "back"
+  }

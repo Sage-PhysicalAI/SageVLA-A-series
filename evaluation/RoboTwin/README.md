@@ -48,6 +48,20 @@ bash evaluation/RoboTwin/eval_sagevla_a2.sh /path/to/checkpoint outputs/robotwin
 
 Same positional arguments as above (`checkpoint`, `output_path`, `task_config`, `task_idx`); `ACTION_MODE` (default `delta`) and `INFER_HORIZON` (default `20`) are read from the environment. The entry [`inference_sagevla_a2.py`](inference_sagevla_a2.py) replays the head camera as the history clip exactly as in training; pass `--no-history` to evaluate without it. The checkpoint's `stats.json` must contain the `aloha` entry, i.e. a RoboTwin fine-tune.
 
+### SageVLA-A2 Zero-Shot on ARX-ACONE
+
+Play with or evaluate **[`InternRobotics/SageVLA-A2-base`](https://huggingface.co/InternRobotics/SageVLA-A2-base)** zero-shot on the calibrated `arx-acone` embodiment across RoboTwin's 50 tasks (no asset copying or `cuRobo` compilation required):
+
+```bash
+# Interactive task & prompt playground (defaults to InternRobotics/SageVLA-A2-base)
+python deploy/infer_sagevla_a2.py --robot acone_sim
+
+# 10-episode batch evaluation on a specific task
+bash evaluation/RoboTwin/eval_acone_sagevla_a2.sh place_empty_cup
+```
+
+See **[Zero-Shot Deployment Tutorial](../../tutorials/deploy.md)** for interactive mode, custom prompts, and video recording options.
+
 ## Results
 
 Replay videos are written as `success_<id>.mp4` or `failure_<id>.mp4`.

@@ -1,0 +1,7 @@
+# fx, fy, cx, cy (pixels). Head mount is in the URDF and _camera_config.yml.
+fit: true
+size_px: [640, 480]
+left_px: [353.9, 369.8, 365.3, 246.2]
+right_px: [366.9, 421.3, 369.0, 235.2]
+skew_px: 0.0
+near_m: 0.01

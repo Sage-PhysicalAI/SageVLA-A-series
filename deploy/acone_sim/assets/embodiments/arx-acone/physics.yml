@@ -1,0 +1,19 @@
+# SI units. config.yml contains the gains used during reset.
+finger:
+  static_friction: 1.0
+  dynamic_friction: 1.0
+  tendon_coefficients: [0, -1, 1]
+  tendon_rest_m: 0.0
+  tendon_stiffness_n_m: 100000000.0
+  eval_stiffness_n_m: 10000.0
+  eval_damping_ns_m: 2000.0
+  eval_force_limit_n: 25.0
+control:
+  control_hz: 30.0
+  max_joint_delta_rad: 0.1
+  gripper_epsilon: 0.0
+  velocity_feedforward: true
+  fast_close: false
+  max_close_velocity_m_s: 2.2
+  initial_close_time_s: 0.020
+  remaining_close_time_s: 0.010

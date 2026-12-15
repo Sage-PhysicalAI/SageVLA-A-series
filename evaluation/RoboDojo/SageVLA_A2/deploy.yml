@@ -1,0 +1,42 @@
+# XPolicyLab WebSocket configuration for SageVLA-A2 on RoboDojo.
+# Defaults to InternRobotics/SageVLA-A2-base zero-shot on the calibrated ARX-ACONE digital twin (arx_acone).
+policy_name: SageVLA_A2
+protocol: ws
+host: localhost
+port: 6000
+bench_name: RoboDojo
+task_name: null
+env_cfg_type: arx_acone
+seed: 0
+eval_batch: false
+# Disable WebSocket keepalive pings during local runs (Isaac Sim startup can block the client).
+ws_ping_interval_s: null
+ws_ping_timeout_s: null
+
+# Checkpoint: HuggingFace repo ID or local pretrained_model directory.
+ckpt_path: InternRobotics/SageVLA-A2-base
+stats_key: auto                 # auto | arx_acone | unified_robot
+action_type: joint
+action_mode: auto               # auto ('delta' for arx_acone, 'abs' for unified_robot) | delta | abs
+
+# ARX-ACONE <-> RoboDojo calibration
+gripper_mode: auto              # auto ('binary' for arx_acone motor units, 'normalized' for [0, 1]) | binary | linear | normalized
+gripper_open: -3.4              # real motor angle at full simulator opening 1.0 (measured state = s * gripper_open)
+gripper_close: -1.8             # binary close threshold for motor-unit checkpoints (g > -1.8 -> 0.0, else 1.0)
+swap_arms: auto                 # auto (false on arx_acone; true only when running arx_acone ckpt on arx_x5) | true | false
+
+# Inference & reasoning
+infer_horizon: 50
+inference_action_type: fm       # fm (flow-matching expert) | fast (autoregressive FAST tokens)
+num_inference_steps: null       # null = checkpoint default (10)
+reasoning_mode: auto            # auto ('text' for arx_acone zero-shot, 'none' for unified_robot) | text | text_image | none
+generate_language: null         # optional explicit override, e.g. [Memory, Scene, Subtask]
+inference_order: null           # optional explicit override: action_first | future_first
+track_memory: false             # feed previous Subtask back as Memory when Subtask is generated
+save_future_dir: null           # optional directory to save imagined future PNGs in text_image / future_first mode
+use_history: true
+pin_first_frame: null           # null = checkpoint default
+include_task: true
+instruction: null               # optional explicit language instruction override
+qwen_path: null                 # optional local Qwen/Qwen3.5-4B snapshot override
+offline: false                  # load checkpoints/tokenizers strictly from local cache

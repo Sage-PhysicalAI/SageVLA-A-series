@@ -1,0 +1,14 @@
+ARX AC One finger contact meshes
+Copyright ARX Robotics
+
+Source: https://github.com/AgibotTech/genie_sim_robot_model/tree/fb6de335f6a293605204a17608cf0b22b1fef6de/robots/arx/acone/meshes/convex
+The upstream THIRD_PARTY_NOTICES (sections 5 and 6) identifies the ARX
+AC One model as BSD, copyright ARX Robotics.
+https://github.com/AgibotTech/genie_sim_robot_model/blob/fb6de335f6a293605204a17608cf0b22b1fef6de/THIRD_PARTY_NOTICES#L87-L106
+
+The STL data is unchanged. The two arms share the same geometry in
+their respective finger frames, in metres, with no additional offset.
+link7.stl = gripper_l_passive_link_collider_01.STL = gripper_r_active_link_collider_01.STL
+link8.stl = gripper_l_active_link_collider_01.STL = gripper_r_passive_link_collider_01.STL
+Only the forward contact surfaces are used. The slider and rail
+colliders 02 through 07 are intentionally omitted.

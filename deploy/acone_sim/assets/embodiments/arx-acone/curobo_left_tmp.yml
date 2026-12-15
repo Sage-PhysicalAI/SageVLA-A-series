@@ -1,0 +1,100 @@
+robot_cfg:
+  kinematics:
+    use_usd_kinematics: false
+    urdf_path: ${ASSETS_PATH}/assets/embodiments/arx-acone/acone.urdf
+    asset_root_path: null
+    base_link: left_base_link
+    ee_link: left_link6
+    collision_link_names: &id001
+    - left_base_link
+    - left_link1
+    - left_link2
+    - left_link3
+    - left_link4
+    - left_link5
+    - left_link6
+    - left_link7
+    - left_link8
+    collision_spheres: ${ASSETS_PATH}/assets/embodiments/arx-acone/collision_left.yml
+    collision_sphere_buffer: 0.004
+    extra_collision_spheres: {}
+    use_global_cumul: true
+    self_collision_ignore:
+      left_base_link:
+      - left_link1
+      left_link1:
+      - left_link2
+      left_link2:
+      - left_link3
+      left_link3:
+      - left_link4
+      left_link4:
+      - left_link5
+      left_link5:
+      - left_link6
+      - left_link7
+      - left_link8
+      left_link6:
+      - left_link7
+      - left_link8
+      left_link7:
+      - left_link8
+    self_collision_buffer:
+      left_base_link: 0.0
+      left_link1: 0.0
+      left_link2: 0.0
+      left_link3: 0.0
+      left_link4: 0.0
+      left_link5: 0.0
+      left_link6: 0.0
+      left_link7: 0.0
+      left_link8: 0.0
+    mesh_link_names: *id001
+    lock_joints:
+      left_gripper_joint: 0.044
+      left_joint8: 0.044
+    extra_links: null
+    cspace:
+      joint_names:
+      - left_joint1
+      - left_joint2
+      - left_joint3
+      - left_joint4
+      - left_joint5
+      - left_joint6
+      - left_gripper_joint
+      - left_joint8
+      retract_config:
+      - 0
+      - 1.85
+      - 1.45
+      - 0.4
+      - 0
+      - 0
+      - 0.044
+      - 0.044
+      null_space_weight:
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      cspace_distance_weight:
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 1.0
+      max_jerk: 100.0
+      max_acceleration: 3.0
+planner:
+  frame_bias:
+  - 0.01602
+  - -0.25
+  - 0.035

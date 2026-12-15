@@ -1,4 +1,10 @@
-"""Real-robot deployment of SageVLA-A2 on ARX ACone (ROS2) and ARX Lift-2 (ROS1).
+"""Real-robot (ARX ACone ROS2 / ARX Lift-2 ROS1) and RoboTwin simulation deployment of SageVLA-A2.
+
+    # Simulation (no robot hardware needed — zero-shot ARX-ACONE digital twin in RoboTwin):
+    python deploy/infer_sagevla_a2.py --robot acone_sim --sim-task stack_bowls_two \\
+        --ckpt InternRobotics/SageVLA-A2-base \\
+        --task "Use the right arm to pick up the front bowl and stack it into the other bowl" \\
+        --sim-video outputs/acone_sim_demo.mp4
 
     # Mode 1 (default): Text reasoning (Memory / Scene / Subtask) + continuous action chunk
     python deploy/infer_sagevla_a2.py --robot acone --ckpt <pretrained_model> \\
@@ -34,6 +40,7 @@ state/action/time projections stay float32 as in training -- do not call ``polic
 import argparse
 import contextlib
 import logging
+import os
 import queue
 import select
 import sys
@@ -47,10 +54,30 @@ import torch
 import torch.nn.functional as F  # noqa: N812
 from omegaconf import OmegaConf
 
-from lerobot.configs.policies import PreTrainedConfig
-from lerobot.dataset_schemas import get_schema
-from lerobot.datasets.utils import load_json
-from lerobot.policies.sagevla_a2 import SageVLAA2Policy
+REPO_ROOT = Path(__file__).resolve().parents[1]
+for _entry in (str(REPO_ROOT), str(REPO_ROOT / "src")):
+    if _entry not in sys.path:
+        sys.path.insert(0, _entry)
+
+from deploy.acone_sim import (  # noqa: E402
+    DEFAULT_MOTOR_CLOSE,
+    DEFAULT_MOTOR_OPEN,
+    DEFAULT_PRETRAINED_CKPT,
+    GRIPPER_MODES,
+    SimACOne,
+    ensure_qwen3_5_patch,
+    get_task_default_instruction,
+    list_tasks,
+    resolve_checkpoint_dir,
+    resolve_robotwin_root,
+)
+
+ensure_qwen3_5_patch(REPO_ROOT)
+
+from lerobot.configs.policies import PreTrainedConfig  # noqa: E402
+from lerobot.dataset_schemas import get_schema  # noqa: E402
+from lerobot.datasets.utils import load_json  # noqa: E402
+from lerobot.policies.sagevla_a2 import SageVLAA2Policy  # noqa: E402
 from lerobot.policies.sagevla_a2.configuration_sagevla_a2 import make_processor_transform
 from lerobot.policies.sagevla_a2.context_sampling_sagevla_a2 import hist_slot_indices
 from lerobot.policies.sagevla_a2.modeling_sagevla_a2 import (
@@ -60,11 +87,12 @@ from lerobot.policies.sagevla_a2.modeling_sagevla_a2 import (
     create_sinusoidal_pos_embedding,
     make_att_2d_masks,
 )
-from lerobot.policies.sagevla_a2.tokenization_sagevla_a2 import (
+from lerobot.policies.sagevla_a2.tokenization_sagevla_a2 import (  # noqa: E402
     CTX_TOKEN_END,
     CTX_TOKEN_START,
     ContextSlot,
     order_from_name,
+    resolve_local_snapshot,
 )
 from lerobot.policies.sagevla_a2.transform_sagevla_a2 import (
     PIXEL_VALUES_VIDEOS_KEY,
@@ -184,7 +212,7 @@ class Lift2(ACOne):
         self.count = 0
 
 
-ROBOTS = {"acone": ACOne, "lift2": Lift2}
+ROBOTS = {"acone": ACOne, "acone_sim": SimACOne, "lift2": Lift2}
 
 
 # ---------------------------------------------------------------------------
@@ -677,8 +705,22 @@ class InferenceWorker:
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--robot", choices=sorted(ROBOTS), required=True)
-    parser.add_argument("--ckpt", type=Path, required=True, help="pretrained_model directory")
-    parser.add_argument("--task", required=True, help="language instruction")
+    parser.add_argument(
+        "--ckpt",
+        type=str,
+        default=DEFAULT_PRETRAINED_CKPT,
+        help=f"local checkpoint directory or HuggingFace repo ID (default: {DEFAULT_PRETRAINED_CKPT})",
+    )
+    parser.add_argument(
+        "--robot-type",
+        default=None,
+        help="optional stats.json / dataset schema key override for custom fine-tuned checkpoints",
+    )
+    parser.add_argument(
+        "--task",
+        default=None,
+        help="language instruction (for --robot acone_sim, pass 'auto' for default task prompt or omit in TTY)",
+    )
     parser.add_argument("--action-mode", choices=("abs", "delta"), default="delta", help="the checkpoint's action mode")
     parser.add_argument("--norm-mode", choices=("mean_std", "q01_q99", "min_max"), default="mean_std")
     parser.add_argument("--pad-keys", nargs="*", default=(), help="dataset.pad_keys of the finetune (idle arm)")
@@ -723,7 +765,80 @@ def parse_args():
     parser.add_argument("--replan-ahead", type=int, default=15, help="pipelined: replan when this many remain")
     parser.add_argument("--blend-steps", type=int, default=5, help="pipelined: crossfade onto the new chunk")
     parser.add_argument("--no-cuda-graph", action="store_true", help="use the model's own eager loops")
-    return parser.parse_args()
+    parser.add_argument("--qwen", default=None, help="optional local Qwen3.5-4B directory override")
+    parser.add_argument("--policy-seed", type=int, default=None, help="optional torch RNG seed for reproducible sampling")
+    parser.add_argument("--offline", action="store_true", help="load HuggingFace checkpoints/tokenizers offline only")
+
+    sim_group = parser.add_argument_group("Simulation options (--robot acone_sim)")
+    sim_group.add_argument("--sim-task", default=None, help="RoboTwin task name or 1-based index (omit on TTY to pick)")
+    sim_group.add_argument("--robotwin", default=None, help="RoboTwin checkout root (default: $ROBOTWIN_ROOT or auto)")
+    sim_group.add_argument("--sim-python", default=None, help="RoboTwin Python binary (default: $ROBOTWIN_PYTHON or auto)")
+    sim_group.add_argument("--sim-seed", type=int, default=0, help="initial RoboTwin scene seed")
+    sim_group.add_argument("--sim-episodes", type=int, default=1, help="number of episodes to run in batch mode")
+    sim_group.add_argument(
+        "--sim-interactive",
+        action="store_true",
+        help="keep the policy warm in GPU memory after each episode to replay or switch tasks/instructions",
+    )
+    sim_group.add_argument("--sim-steps", type=int, default=None, help="optional step cap below the task step limit")
+    sim_group.add_argument("--sim-renderer", choices=("raster", "rt"), default="raster")
+    sim_group.add_argument(
+        "--sim-gripper",
+        choices=GRIPPER_MODES,
+        default="auto",
+        help="gripper mapping: 'auto' ('binary' at -1.5 for motor stats, or 'normalized'), 'binary', 'linear', or 'normalized'",
+    )
+    sim_group.add_argument(
+        "--sim-gripper-open",
+        type=float,
+        default=DEFAULT_MOTOR_OPEN,
+        help=f"motor value corresponding to full simulator opening 1.0 (default: {DEFAULT_MOTOR_OPEN})",
+    )
+    sim_group.add_argument(
+        "--sim-gripper-close",
+        type=float,
+        default=DEFAULT_MOTOR_CLOSE,
+        help=f"binary close threshold / full-close motor value (default: {DEFAULT_MOTOR_CLOSE})",
+    )
+    sim_group.add_argument("--sim-video", type=Path, default=None, help="MP4 file path or output directory for videos")
+    sim_group.add_argument("--sim-realtime", action="store_true", help="throttle simulation stepping to 30 Hz wall-clock")
+
+    args = parser.parse_args()
+    if args.robot != "acone_sim":
+        if not args.task:
+            parser.error("--task is required for real-robot deployment")
+        return args
+
+    tasks = list_tasks()
+    if args.sim_episodes < 1:
+        parser.error("--sim-episodes must be >= 1")
+    if args.sim_steps is not None and args.sim_steps < 1:
+        parser.error("--sim-steps must be >= 1")
+
+    if not args.sim_task:
+        if not sys.stdin.isatty():
+            parser.error("--sim-task is required in non-interactive mode (run `python -m deploy.acone_sim list-tasks`)")
+        print("\n".join(f"{idx:2d}  {name}" for idx, name in enumerate(tasks, 1)))
+        choice = input("Select RoboTwin task (1-50 or name) > ").strip()
+        args.sim_task = tasks[int(choice) - 1] if choice.isdecimal() and 1 <= int(choice) <= len(tasks) else choice
+        args.sim_interactive = True
+    elif args.sim_task.isdecimal() and 1 <= int(args.sim_task) <= len(tasks):
+        args.sim_task = tasks[int(args.sim_task) - 1]
+
+    if args.sim_task not in tasks:
+        parser.error(f"Unknown --sim-task {args.sim_task!r}. Run `python -m deploy.acone_sim list-tasks`.")
+
+    rt_root = resolve_robotwin_root(args.robotwin)
+    default_instr = get_task_default_instruction(args.sim_task, rt_root)
+    if not args.task:
+        if sys.stdin.isatty():
+            entered = input(f'Task instruction [Enter for "{default_instr}"] > ').strip()
+            args.task = entered or default_instr
+        else:
+            args.task = default_instr
+    elif args.task.strip().lower() == "auto":
+        args.task = default_instr
+    return args
 
 
 def resolve_reasoning_config(args):
@@ -736,8 +851,12 @@ def resolve_reasoning_config(args):
 
 def main():
     args = parse_args()
+    if args.offline:
+        os.environ["HF_HUB_OFFLINE"] = "1"
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", force=True)
     torch.backends.cuda.matmul.allow_tf32 = True
+    if args.policy_seed is not None:
+        torch.manual_seed(args.policy_seed)
     generate_fields, inference_order = resolve_reasoning_config(args)
     requested_order = order_from_name(inference_order)
     future_views = tuple(dict.fromkeys(args.future_views))
@@ -751,21 +870,70 @@ def main():
         f" | future_views={future_views}" if inference_order == "future_first" else "",
     )
     robot_cls = ROBOTS[args.robot]
-    robot = robot_cls(OmegaConf.load(robot_cls.config_path))
-    device = torch.device("cuda")
+    if args.robot == "acone_sim":
+        robot = SimACOne(
+            sim_task=args.sim_task,
+            robotwin_root=args.robotwin,
+            sim_python=args.sim_python,
+            seed=args.sim_seed,
+            steps=args.sim_steps,
+            renderer=args.sim_renderer,
+            gripper_mode=args.sim_gripper,
+            gripper_open=args.sim_gripper_open,
+            gripper_close=args.sim_gripper_close,
+            video_path=args.sim_video,
+        )
+    else:
+        robot = robot_cls(OmegaConf.load(robot_cls.config_path))
 
-    config = PreTrainedConfig.from_pretrained(args.ckpt)
+    try:
+        _run_deployment(args, robot_cls, robot, generate_fields, inference_order, requested_order, future_views)
+    finally:
+        if hasattr(robot, "close"):
+            robot.close()
+
+
+def _run_deployment(args, robot_cls, robot, generate_fields, inference_order, requested_order, future_views):
+    device = torch.device("cuda")
+    ckpt_dir = resolve_checkpoint_dir(args.ckpt, local_files_only=args.offline)
+
+    config = PreTrainedConfig.from_pretrained(ckpt_dir)
+    vlm_target = str(args.qwen or config.vlm_model_name_or_path)
+    try:
+        config.vlm_model_name_or_path = str(resolve_local_snapshot(vlm_target))
+    except Exception:  # noqa: BLE001
+        if args.offline or args.qwen:
+            raise
+        config.vlm_model_name_or_path = vlm_target
     config.device, config.dtype, config.attn_implementation = None, "bfloat16", "sdpa"
     config.inference_order = inference_order
     config.future_first_probability = 1.0 if inference_order == "future_first" else 0.0
-    policy = SageVLAA2Policy.from_pretrained(args.ckpt, config=config).to(device).eval()
+    policy = SageVLAA2Policy.from_pretrained(ckpt_dir, config=config).to(device).eval()
     model = policy.model
     print(policy)
 
-    schema = get_schema(robot_cls.robot_type)
-    raw_stats = load_json(args.ckpt / "stats.json")[robot_cls.robot_type]
+    all_stats = load_json(ckpt_dir / "stats.json")
+    if args.robot_type:
+        robot_type = args.robot_type
+        if robot_type not in all_stats:
+            raise ValueError(f"--robot-type {robot_type!r} not in {ckpt_dir / 'stats.json'} (keys: {list(all_stats)})")
+    elif robot_cls.robot_type in all_stats:
+        robot_type = robot_cls.robot_type
+    elif len(all_stats) == 1:
+        robot_type = next(iter(all_stats))
+        logging.info("stats.json contains single key %r; auto-selecting it for normalization", robot_type)
+    else:
+        raise ValueError(
+            f"stats.json does not contain {robot_cls.robot_type!r} (available keys: {list(all_stats)}). "
+            "Pass --robot-type <key> matching your checkpoint."
+        )
+
+    schema = get_schema(robot_type)
+    raw_stats = all_stats[robot_type]
     state_stat = composed_stats(raw_stats, schema.feature_mapping[OBS_STATE])
     action_stat = composed_stats(raw_stats, schema.feature_mapping[ACTION])
+    if isinstance(robot, SimACOne):
+        robot.configure_from_action_stats(action_stat)
     unnormalize = UnNormalizeTransformFn(selected_keys=[ACTION], mode=args.norm_mode, norm_stats={ACTION: action_stat})
     state_lo = state_stat["mean"] - 3 * state_stat["std"]
     state_hi = state_stat["mean"] + 3 * state_stat["std"]
@@ -915,23 +1083,29 @@ def main():
             )
 
     worker = InferenceWorker(lambda request: predict_chunk(request["obs"], request["slots"]))
-    home_pose = np.asarray(robot_cls.home_left + robot_cls.home_right, dtype=np.float32)
+    home_pose = np.asarray(robot.home_left + robot.home_right, dtype=np.float32)
     n_exec_steps = min(args.n_exec_steps, config.chunk_size)
     action_queue = deque()
     state = {"in_flight": False, "generation": 0, "failures": 0, "last_command": None}
+    sim_completed, sim_successes = 0, 0
 
     def poll_user_key():
         if not sys.stdin.isatty() or not select.select([sys.stdin], [], [], 0)[0]:
             return None
         return sys.stdin.readline().strip().lower()
 
-    def reset_episode():
+    def reset_episode(*, seed=None, sim_task=None):
         state.update(generation=state["generation"] + 1, failures=0, last_command=None)
-        robot.reset()
+        if isinstance(robot, SimACOne):
+            robot.reset(seed=seed, sim_task=sim_task)
+        else:
+            robot.reset()
         action_queue.clear()
         history.reset()
         policy.reset()
         language_state.update(segment={}, subtask=None, memory=None)
+        if args.policy_seed is not None:
+            torch.manual_seed(args.policy_seed)
 
     def submit_replan():
         obs = robot.get_observation()
@@ -979,6 +1153,8 @@ def main():
     robot.reset()
     history.reset()
     policy.reset()
+    if args.policy_seed is not None:
+        torch.manual_seed(args.policy_seed)
     while True:
         start_time = time.perf_counter()
         if args.pipelined:
@@ -996,13 +1172,63 @@ def main():
 
         action = np.array(action_queue.popleft(), dtype=np.float32)
         action[pad_action_mask] = home_pose[pad_action_mask]
-        # Rate limiter on the arm joints against the last command; blunts chunk-boundary discontinuities.
-        step = action - state["last_command"]
-        action[arm_dims] = (state["last_command"] + np.clip(step, -MAX_JOINT_STEP, MAX_JOINT_STEP))[arm_dims]
+        if not getattr(robot, "handles_rate_limit", False):
+            # Rate limiter on the arm joints against the last command; blunts chunk-boundary discontinuities.
+            step = action - state["last_command"]
+            action[arm_dims] = (state["last_command"] + np.clip(step, -MAX_JOINT_STEP, MAX_JOINT_STEP))[arm_dims]
         state["last_command"] = action.copy()
         robot.step(action)
         history.append(robot.grab_head_frame())
-        time.sleep(max(0, 1 / CONTROL_HZ - (time.perf_counter() - start_time)))
+        if getattr(robot, "realtime", True) or args.sim_realtime:
+            time.sleep(max(0, 1 / CONTROL_HZ - (time.perf_counter() - start_time)))
+
+        if isinstance(robot, SimACOne) and robot.episode_done:
+            info = robot.episode_info
+            outcome = info.get("result", "done")
+            sim_completed += 1
+            sim_successes += int(outcome == "success")
+            saved_video = robot.finalize_episode_video(total_episodes=args.sim_episodes)
+            video_note = f" | video={saved_video}" if saved_video else ""
+            print(
+                f"[acone_sim] episode {sim_completed} | task={robot.sim_task} | seed={robot.seed} | "
+                f"result={outcome.upper()} | steps={info.get('step')}/{info.get('step_lim')}{video_note}"
+            )
+            if args.sim_interactive and sys.stdin.isatty():
+                cmd = input(
+                    "[Enter/r] replay seed | [n] next seed | [i] new instruction | [t] switch task | [e] exit > "
+                ).strip().lower()
+                if cmd in ("e", "q", "exit", "quit"):
+                    break
+                if cmd == "n":
+                    reset_episode(seed=robot.seed + 1)
+                elif cmd == "i":
+                    new_instr = input(f'New instruction [current: "{args.task}"] > ').strip()
+                    if new_instr:
+                        args.task = new_instr
+                    reset_episode()
+                elif cmd == "t":
+                    tasks = list_tasks()
+                    print("\n".join(f"{idx:2d}  {name}" for idx, name in enumerate(tasks, 1)))
+                    choice = input("Select RoboTwin task (1-50 or name) > ").strip()
+                    chosen = tasks[int(choice) - 1] if choice.isdecimal() and 1 <= int(choice) <= len(tasks) else choice
+                    if chosen not in tasks:
+                        print(f"Unknown task {chosen!r}; keeping {robot.sim_task}.")
+                        reset_episode()
+                    else:
+                        default_instr = get_task_default_instruction(chosen, robot.session.robotwin_root)
+                        entered = input(f'Task instruction [Enter for "{default_instr}"] > ').strip()
+                        args.task = entered or default_instr
+                        reset_episode(seed=args.sim_seed, sim_task=chosen)
+                else:
+                    reset_episode()
+                continue
+
+            if sim_completed >= args.sim_episodes:
+                rate = 100.0 * sim_successes / sim_completed
+                print(f"[acone_sim] summary: {sim_successes}/{sim_completed} succeeded ({rate:.1f}%)")
+                break
+            reset_episode(seed=robot.seed + 1)
+            continue
 
         user_key = poll_user_key()
         if user_key == "e":

@@ -18,21 +18,36 @@
 ## Highlights
 
 > [!TIP]
-> **Out-of-the-Box Zero-Shot Real-Robot Deployment:** If you have an **ARX-ACONE** or **ARX-LIFT2** ([ARX Robotics / 方舟无限](https://github.com/ARXroboticsX)), you can deploy the pre-trained **[`SageVLA-A2-base`](https://huggingface.co/InternRobotics/SageVLA-A2-base)** checkpoint **directly without any task-specific data collection or fine-tuning** via [`deploy/infer_sagevla_a2.py`](deploy/infer_sagevla_a2.py) (supports `text`, `text_image`, and `none` reasoning modes, defaulting to `text`). See the **[Zero-Shot Real-Robot Deployment Tutorial](tutorials/zeroshot_deploy_sagevla_a2.md)** for setup and usage guidelines.
+> **Out-of-the-Box Zero-Shot Deployment (`SageVLA-A2-base` — Simulation & Real Robot):**
+> Run **[`InternRobotics/SageVLA-A2-base`](https://huggingface.co/InternRobotics/SageVLA-A2-base)** zero-shot on the calibrated **ARX-ACONE** digital twin in **[RoboTwin 2.0](https://github.com/RoboTwin-Platform/RoboTwin)** / **[RoboDojo](https://robodojo-benchmark.com/)** (no hardware required) or directly on physical **ARX-ACONE** / **ARX-LIFT2** robots — see the **[Zero-Shot Deployment Tutorial](tutorials/deploy.md)**.
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="assets/platform_arx_acone.png" alt="ARX-ACONE" width="88%" /><br />
-      <b>ARX-ACONE</b> (Dual-Arm Tabletop · ROS2)<br />
-      <sub>Open-source hardware &amp; SDK: <a href="https://github.com/ARXroboticsX/A5_beta">A5 / AC One</a> · <a href="https://github.com/ARXroboticsX/ROS2_AC-one_Play">ROS2_AC-one_Play</a> · <a href="https://github.com/ARXroboticsX/ARX_Model/tree/master/AC%20one">URDF / CAD</a></sub><br />
-      <code>python deploy/infer_sagevla_a2.py --robot acone --ckpt checkpoints/SageVLA-A2-base --task "Use the right arm to pick up the red cup and stack it into the blue cup"</code>
+      <img src="assets/sim_robotwin_place_empty_cup.webp" alt="ARX-ACONE in RoboTwin 2.0" height="165" /><br />
+      <b>ARX-ACONE in RoboTwin 2.0</b> (No-Hardware Sim · 50 Tasks)<br />
+      <sub><a href="tutorials/deploy.md#a-robotwin-20---robot-acone_sim--50-tasks">Quickstart</a> · <a href="evaluation/RoboTwin/README.md#sagevla-a2-zero-shot-on-arx-acone">Eval Docs</a></sub><br />
+      <code>python deploy/infer_sagevla_a2.py --robot acone_sim</code>
     </td>
     <td align="center" width="50%">
-      <img src="assets/platform_arx_lift2.png" alt="ARX-LIFT2" width="88%" /><br />
-      <b>ARX-LIFT2</b> (Mobile Bimanual Lift · ROS1)<br />
+      <img src="assets/sim_robodojo_stack_bowls.webp" alt="ARX-ACONE in RoboDojo" height="165" /><br />
+      <b>ARX-ACONE in RoboDojo</b> (No-Hardware Sim · 20 Tasks)<br />
+      <sub><a href="tutorials/deploy.md#b-robodojo-arx_acone--20-tasks">Quickstart</a> · <a href="evaluation/RoboDojo/README.md">Eval Docs</a></sub><br />
+      <code>bash evaluation/RoboDojo/eval_sagevla_a2.sh stack_bowls</code>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/platform_arx_acone.png" alt="ARX-ACONE" height="165" /><br />
+      <b>ARX-ACONE</b> (Physical Dual-Arm Tabletop · ROS2)<br />
+      <sub>Open-source hardware &amp; SDK: <a href="https://github.com/ARXroboticsX/A5_beta">A5 / AC One</a> · <a href="https://github.com/ARXroboticsX/ROS2_AC-one_Play">ROS2_AC-one_Play</a> · <a href="https://github.com/ARXroboticsX/ARX_Model/tree/master/AC%20one">URDF / CAD</a></sub><br />
+      <code>python deploy/infer_sagevla_a2.py --robot acone --task "Use the right arm to pick up the red cup and stack it into the blue cup"</code>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/platform_arx_lift2.png" alt="ARX-LIFT2" height="165" /><br />
+      <b>ARX-LIFT2</b> (Physical Mobile Bimanual Lift · ROS1)<br />
       <sub>Open-source hardware &amp; SDK: <a href="https://github.com/ARXroboticsX/LIFT">LIFT SDK</a> · <a href="https://github.com/ARXroboticsX/ARX_all_in_one_readme">Docs</a> · <a href="https://github.com/ARXroboticsX/ARX_Model/tree/master/LIFT2">URDF / CAD</a></sub><br />
-      <code>python deploy/infer_sagevla_a2.py --robot lift2 --ckpt checkpoints/SageVLA-A2-base --task "Use the left arm to place the bread slice on the plate, then use the right arm to add the lettuce"</code>
+      <code>python deploy/infer_sagevla_a2.py --robot lift2 --task "Use the left arm to place the bread slice on the plate, then use the right arm to add the lettuce"</code>
     </td>
   </tr>
 </table>
@@ -56,11 +71,11 @@
 ## TODO
 
 - [x] Release SageVLA-A2 pre-training (DeepSpeed ZeRO-2 + Muon), fine-tuning, and inference code
-- [x] Release RoboTwin 2.0, open-loop, and real-robot (ARX ACone / Lift-2) evaluation entries
+- [x] Release RoboTwin 2.0 (Aloha & ARX-ACONE digital twin), RoboDojo, open-loop, and real-robot (ARX ACone / Lift-2) evaluation entries
 - [x] Release [SageVLA-A2-base](https://huggingface.co/InternRobotics/SageVLA-A2-base) and fine-tuned checkpoints ([WET-OP](https://huggingface.co/InternRobotics/SageVLA-A2-WET-OP), [RoboDojo](https://huggingface.co/InternRobotics/SageVLA-A2-RoboDojo), [X2Real](https://huggingface.co/collections/InternRobotics/sagevla-a2))
-- [x] Release the [zero-shot direct deployment tutorial](tutorials/zeroshot_deploy_sagevla_a2.md) for ARX-ACONE & ARX-LIFT2
+- [x] Release the unified [zero-shot simulation & real-robot deployment tutorial](tutorials/deploy.md) (RoboTwin, RoboDojo, ARX-ACONE & ARX-LIFT2)
 - [x] Release the interactive [HuggingFace Playground](https://huggingface.co/spaces/InternRobotics/SageVLA-A2-Playground) for text & multi-view future-camera reasoning
-- [ ] Support SageVLA-A2 evaluation on RoboDojo, X2Real, and WET-OP Bench under [`evaluation/`](evaluation/)
+- [ ] Support SageVLA-A2 evaluation on WET-OP Bench under [`evaluation/`](evaluation/)
 - [ ] Release fine-tuning scripts for RoboDojo, X2Real, and WET-OP Bench under [`launch/`](launch/)
 
 ---
@@ -83,10 +98,11 @@ Tested with **Python 3.11**, **CUDA 12.8**, and **PyTorch 2.10.0**. Follow the [
 ## Deployment & Evaluation
 
 - **Open-loop check:** [`tests/openloop_sagevla_a2.py`](tests/openloop_sagevla_a2.py) (`--generate Memory Scene Subtask` decodes text reasoning; `--inference-order future_first` saves imagined future views).
-- **Real robot (ARX ACone ROS2 / Lift-2 ROS1):** [`deploy/infer_sagevla_a2.py`](deploy/infer_sagevla_a2.py) — supports `--reasoning-mode {text,text_image,none}` (`text` by default), CUDA-graph inference, and optional `--pipelined` replanning (see the **[Zero-Shot Deployment Tutorial](tutorials/zeroshot_deploy_sagevla_a2.md)**).
-- **RoboTwin 2.0:** `bash evaluation/RoboTwin/eval_sagevla_a2.sh <checkpoint> outputs/robotwin/sagevla_a2 demo_clean 0` (see [evaluation/RoboTwin/README.md](evaluation/RoboTwin/README.md)).
+- **Real robot & ACOne simulation (`--robot {acone,lift2,acone_sim}`):** [`deploy/infer_sagevla_a2.py`](deploy/infer_sagevla_a2.py) — defaults to `InternRobotics/SageVLA-A2-base` with `--reasoning-mode {text,text_image,none}` (`text` by default), CUDA-graph inference, interactive ARX-ACONE simulation in RoboTwin, and ROS1/ROS2 real-robot control (**[Zero-Shot Deployment Tutorial](tutorials/deploy.md)**).
+- **RoboTwin 2.0:** `bash evaluation/RoboTwin/eval_acone_sagevla_a2.sh place_empty_cup` (`SageVLA-A2-base` zero-shot on `arx-acone`) or `bash evaluation/RoboTwin/eval_sagevla_a2.sh <checkpoint> outputs/robotwin/sagevla_a2 demo_clean 0` (`aloha` fine-tune; see [evaluation/RoboTwin/README.md](evaluation/RoboTwin/README.md)).
+- **RoboDojo:** `bash evaluation/RoboDojo/eval_sagevla_a2.sh stack_bowls` (`SageVLA-A2-base` zero-shot on `arx_acone`) or `ENV_CFG=arx_x5 EVAL_NUM=10 bash evaluation/RoboDojo/eval_sagevla_a2.sh InternRobotics/SageVLA-A2-RoboDojo stack_bowls` (see [evaluation/RoboDojo/README.md](evaluation/RoboDojo/README.md)).
 - **X2Real:** Desktop (`serve_desktop.sh` / `eval_desktop_full.py`) and Mobile (`serve_mobile.sh` / `eval_mobile_full.py`) Policy Space v2 evaluation entries (see [evaluation/X2Real/README.md](evaluation/X2Real/README.md)).
-- **RoboDojo / WET-OP Bench:** SageVLA-A2 entries under [`evaluation/`](evaluation/) coming soon (other existing folders in [`evaluation/`](evaluation/) are for [InternVLA-A1.5](README_InternVLA-A1.5.md)).
+- **WET-OP Bench:** SageVLA-A2 entry under [`evaluation/`](evaluation/) coming soon (other existing folders in [`evaluation/`](evaluation/) are for [InternVLA-A1.5](README_InternVLA-A1.5.md)).
 
 ```python
 from lerobot.policies.sagevla_a2 import SageVLAA2Policy
